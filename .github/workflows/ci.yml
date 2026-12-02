@@ -19,7 +19,7 @@ jobs:
           - os: ubuntu-latest
             label: Linux 3.12
             python: "3.12"
-          - os: ubuntu-latest
+          - os: ubuntu-22.04
             label: Linux 3.9
             python: "3.9"
           - os: windows-latest
