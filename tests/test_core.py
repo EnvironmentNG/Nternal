@@ -60,10 +60,10 @@ def can_connect(port: int, timeout: float = 1.0) -> bool:
         return False
 
 
-def listening_socket(port: int = 0) -> tuple[socket.socket, int]:
+def listening_socket(port: int = 0, host: str = "127.0.0.1") -> tuple[socket.socket, int]:
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    sock.bind(("127.0.0.1", port))
+    sock.bind((host, port))
     sock.listen(8)
     return sock, sock.getsockname()[1]
 
@@ -241,6 +241,18 @@ class TestDiscovery(unittest.TestCase):
         finally:
             sock.close()
             self.assertTrue(port_free(port, host="127.0.0.1"))
+
+    def test_port_free_wildcard_and_specific(self) -> None:
+        for bind_host, check_host in (
+            ("0.0.0.0", "127.0.0.1"),
+            ("127.0.0.1", "0.0.0.0"),
+        ):
+            sock, port = listening_socket(host=bind_host)
+            try:
+                self.assertFalse(port_free(port, host=check_host), (bind_host, check_host))
+            finally:
+                sock.close()
+            self.assertTrue(port_free(port, host=check_host), (bind_host, check_host))
 
     def test_scan_finds_own_listener(self) -> None:
         sock, port = listening_socket()

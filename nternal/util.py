@@ -123,12 +123,25 @@ def load_json(path: Path, default: Any = None) -> Any:
 
 def port_free(port: int, host: str = "0.0.0.0", timeout: float = 0.2) -> bool:
     """True when nothing is listening on ``port`` for the given host."""
+    # Windows can allow a wildcard bind even when 127.0.0.1 is already in use,
+    # so probe loopback actively before trusting bind().
+    for probe_host in ("127.0.0.1", "::1"):
+        try:
+            with socket.create_connection((probe_host, port), timeout=min(timeout, 0.15)):
+                return False
+        except OSError:
+            continue
     family = socket.AF_INET6 if ":" in host else socket.AF_INET
     sock = socket.socket(family, socket.SOCK_STREAM)
     try:
-        # SO_REUSEADDR on Windows lets a second socket bind a port that is
-        # already in use, which makes this check lie. Only use it on POSIX.
-        if os.name != "nt":
+        if os.name == "nt":
+            # Prevent another socket from stealing the port during the check.
+            option = getattr(socket, "SO_EXCLUSIVEADDRUSE", None)
+            if option is not None:
+                sock.setsockopt(socket.SOL_SOCKET, option, 1)
+        else:
+            # SO_REUSEADDR on Windows lets a second socket bind a port that is
+            # already in use, which makes this check lie.
             sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         sock.settimeout(timeout)
         sock.bind((host, port))
