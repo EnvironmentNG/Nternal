@@ -86,7 +86,7 @@ jobs:
           # with AppLocker/SRP policies that block execution from temp folders.
           python -m PyInstaller --noconfirm --clean --onedir `
             --name nternal --paths . `
-            --distpath dist-portable --workpath build-portable --specpath build-portable `
+            --distpath dist-portable --workpath build-portable `
             --add-data "nternal/web;nternal/web" `
             --windowed `
             --icon "nternal/web/icon.ico" `
