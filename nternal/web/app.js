@@ -56,7 +56,7 @@
     disabled: "disabled",
   };
 
-  const TINTS = [
+  const COLOURS = [
     ["red", "Red"],
     ["orange", "Orange"],
     ["yellow", "Yellow"],
@@ -404,19 +404,20 @@
   function listenerRow(item) {
     return node(`<article class="port" data-key="${esc(item.key)}">
       <div class="port-head">
-        <button type="button" class="star" data-act="favorite" data-role="favorite"
-          title="Pin this port to the top" aria-label="Pin this port to the top">☆</button>
+        <label class="pin" data-role="pin" title="Pin this port to the top">
+          <input type="checkbox" data-act="favorite" data-role="favorite">
+          <span>Pin</span>
+        </label>
         <span class="port-num"></span>
         <span class="port-tags">
           <span class="badge http" data-role="web" hidden></span>
           <span class="badge self" data-role="self" hidden>nternal</span>
           <span class="badge managed" data-role="managed" hidden>managed</span>
         </span>
-        <span class="tints" data-role="tints">
-          ${TINTS.map(([value, label]) => `<button type="button"
-            class="tint${value ? " " + value : " none"}" data-tint="${value}"
-            title="${label}" aria-label="${label}"></button>`).join("")}
-        </span>
+        <select class="colour" data-role="colour" title="Highlight colour" aria-label="Highlight colour">
+          <option value="">Colour</option>
+          ${COLOURS.map(([value, label]) => `<option value="${value}">${label}</option>`).join("")}
+        </select>
       </div>
       <div class="port-name" data-role="name"></div>
       <div class="port-sub" data-role="sub" hidden></div>
@@ -449,14 +450,12 @@
     row.dataset.color = item.color || "";
     const favorite = item.favorite === true;
     row.dataset.favorite = favorite ? "true" : "false";
-    const star = row.querySelector('[data-role="favorite"]');
-    star.textContent = favorite ? "★" : "☆";
-    star.classList.toggle("on", favorite);
-    star.title = favorite ? "Unpin this port" : "Pin this port to the top";
-    star.setAttribute("aria-pressed", favorite ? "true" : "false");
-    row.querySelectorAll("[data-tint]").forEach((button) => {
-      button.classList.toggle("active", button.dataset.tint === (item.color || ""));
-    });
+    const pin = row.querySelector('[data-role="favorite"]');
+    pin.checked = favorite;
+    pin.title = favorite ? "Unpin this port" : "Pin this port to the top";
+    const colour = row.querySelector('[data-role="colour"]');
+    colour.value = item.color || "";
+    colour.title = item.color ? `Highlight: ${item.color}` : "Highlight colour";
 
     row.querySelector(".port-num").textContent = item.port;
     setText(row.querySelector('[data-role="name"]'), name);
@@ -594,7 +593,7 @@
       : rowHeight >= 198 ? "tight"
       : rowHeight >= 150 ? "compact"
       : rowHeight >= 88 ? "dense"
-      : rowHeight >= 50 ? "mini"
+      : rowHeight >= 64 ? "mini"
       : "micro";
   }
 
@@ -1021,19 +1020,18 @@
       }
     });
 
+    document.addEventListener("change", async (event) => {
+      const colour = event.target.closest('[data-role="colour"]');
+      if (!colour) return;
+      const listener = findListener(colour.closest("[data-key]")?.dataset.key);
+      if (!listener) return;
+      await setListenerColor(listener, colour.value, colour);
+    });
+
     document.addEventListener("click", async (event) => {
       const closer = event.target.closest("[data-close]");
       if (closer) {
         closer.closest("dialog")?.close();
-        return;
-      }
-      const tint = event.target.closest("[data-tint]");
-      if (tint) {
-        const listener = findListener(tint.closest("[data-key]")?.dataset.key);
-        if (!listener) return;
-        const current = listener.color || "";
-        const next = tint.dataset.tint === current ? "" : tint.dataset.tint;
-        await setListenerColor(listener, next, tint);
         return;
       }
       const button = event.target.closest("[data-act]");

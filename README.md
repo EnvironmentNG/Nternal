@@ -70,10 +70,10 @@ user and command line. For common dev ports (3000, 5173, 8000, 8080, ...)
 Nternal also performs a tiny HTTP request and reports the site's `<title>` and
 status. The name is guessed from the command (`python -m http.server` becomes
 `http.server`); use **Rename** to give a port your own name - it is saved in the
-config and survives restarts. Click a colour swatch to highlight a box and the
-star to pin it to the top. Boxes it can control get an **Adopt** button; boxes
-owned by another user are clearly marked and cannot be killed without admin
-rights (Nternal will tell you instead of silently failing).
+config and survives restarts. Pick a colour from the dropdown to highlight a box
+and tick **Pin** to keep it at the top. Boxes Nternal can control get an **Adopt**
+button; boxes owned by another user are clearly marked and cannot be killed
+without admin rights (Nternal will tell you instead of silently failing).
 
 ### 2. Finds port conflicts
 

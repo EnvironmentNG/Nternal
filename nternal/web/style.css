@@ -470,9 +470,9 @@ main {
 .port:hover { border-color: var(--line-dark); }
 
 .port[data-favorite="true"] {
-  box-shadow: inset 0 0 0 2px #e2c25e;
+  border-top-color: #d9cba3;
 }
-.port[data-favorite="true"][data-color=""] { background: #fffdf2; }
+.port[data-favorite="true"][data-color=""] { background: #fffdf6; }
 
 .port[data-color="red"] { border-color: #c48b85; background: #fdf2f0; }
 .port[data-color="red"]::before { background: #b23b34; }
@@ -489,18 +489,25 @@ main {
 
 .port-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 
-.star {
-  border: none;
-  background: none;
-  padding: 0;
-  width: 18px;
-  font-size: 17px;
+.pin {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 9.5px;
   line-height: 1;
-  cursor: pointer;
   color: var(--faint);
+  cursor: pointer;
+  user-select: none;
 }
-.star:hover { color: var(--warn); }
-.star.on { color: #b8860b; }
+.pin input {
+  width: 12px;
+  height: 12px;
+  margin: 0;
+  accent-color: #a98b3a;
+  cursor: pointer;
+}
+.pin:hover { color: var(--ink); }
+.port[data-favorite="true"] .pin { color: #7b672b; }
 
 .port-num {
   font-family: var(--mono);
@@ -511,25 +518,26 @@ main {
 }
 .port-tags { display: flex; gap: 3px; flex-wrap: wrap; }
 
-.tints { margin-left: auto; display: flex; gap: 3px; }
-.tint {
-  width: 13px;
-  height: 13px;
-  padding: 0;
-  border: 1px solid var(--line-dark);
-  background: #fff;
-  cursor: pointer;
-  font-size: 10px;
-  line-height: 1;
+.colour {
+  margin-left: auto;
+  width: 74px;
+  padding: 1px 1px 1px 3px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
   color: var(--faint);
+  font-size: 10.5px;
+  line-height: 1.3;
+  cursor: pointer;
 }
-.tint.active { outline: 2px solid var(--ink); outline-offset: 1px; }
-.tint.red { background: #c2554a; }
-.tint.orange { background: #d68a2e; }
-.tint.yellow { background: #d4bb3a; }
-.tint.green { background: #4a8f58; }
-.tint.blue { background: #4c7fb3; }
-.tint.purple { background: #8260b0; }
+.colour:hover,
+.colour:focus {
+  border-color: var(--line);
+  background: #fff;
+  color: var(--ink);
+  outline: none;
+}
+.colour option { background: #fff; color: var(--ink); }
 
 /* tight viewports: drop the least useful lines before anything clips */
 .ports[data-density="tight"] .port-sub { display: none; }
@@ -541,23 +549,27 @@ main {
 .ports[data-density="dense"] .port-cmd { display: none; }
 .ports[data-density="dense"] .port { padding: 7px; gap: 4px; }
 .ports[data-density="dense"] .port-actions { padding-top: 4px; }
+.ports[data-density="dense"] .pin span,
+.ports[data-density="mini"] .pin span,
+.ports[data-density="micro"] .pin span { display: none; }
+.ports[data-density="dense"] .colour,
+.ports[data-density="mini"] .colour { width: 64px; font-size: 10px; }
 .ports[data-density="mini"] .port-sub,
 .ports[data-density="mini"] .port-meta,
 .ports[data-density="mini"] .port-cmd,
 .ports[data-density="mini"] .port-name { display: none; }
 .ports[data-density="mini"] .port { padding: 6px; gap: 4px; }
 .ports[data-density="mini"] .badge { display: none; }
-.ports[data-density="mini"] .tint { width: 11px; height: 11px; }
 .ports[data-density="mini"] .port-num { font-size: 17px; }
 .ports[data-density="mini"] .port-actions { padding-top: 3px; }
 .ports[data-density="mini"] .btn.small { padding: 1px 5px; font-size: 10.5px; }
 
-/* micro: one line per box, only the port, favourite and stop/adopt controls */
+/* micro: one line per box, only the pin, port and stop/adopt controls */
 .ports[data-density="micro"] .port-sub,
 .ports[data-density="micro"] .port-meta,
 .ports[data-density="micro"] .port-cmd,
 .ports[data-density="micro"] .port-name,
-.ports[data-density="micro"] .tints,
+.ports[data-density="micro"] .colour,
 .ports[data-density="micro"] .badge { display: none; }
 .ports[data-density="micro"] .port {
   flex-direction: row;
@@ -568,7 +580,7 @@ main {
 }
 .ports[data-density="micro"] .port-head { gap: 4px; width: auto; }
 .ports[data-density="micro"] .port-num { font-size: 15px; }
-.ports[data-density="micro"] .star { width: 15px; font-size: 14px; }
+.ports[data-density="micro"] .pin { gap: 0; }
 .ports[data-density="micro"] .port-actions {
   margin: 0 0 0 auto;
   padding: 0;
