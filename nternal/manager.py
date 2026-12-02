@@ -24,6 +24,7 @@ from .procs import (
     WebProbe,
     is_descendant,
     pid_alive,
+    process_create_time,
     process_details,
     terminate_pid,
     terminate_pid_tree,
@@ -180,9 +181,19 @@ class SiteManager:
         """Truncate a site's log and reset its in-memory view."""
         try:
             self.log_dir.mkdir(parents=True, exist_ok=True)
+            if not is_windows():
+                try:
+                    os.chmod(self.log_dir, 0o700)
+                except OSError:
+                    pass
             path = self.log_file(site_id)
             with open(path, "wb"):
                 pass
+            if not is_windows():
+                try:
+                    os.chmod(path, 0o600)
+                except OSError:
+                    pass
         except OSError:
             path = None
         with self._lock:
@@ -283,18 +294,28 @@ class SiteManager:
             if not root_pid or not pid_alive(root_pid):
                 self.store.set_runtime(site_id, None)
                 continue
+            try:
+                recorded_created = float(info.get("create_time") or 0)
+            except (TypeError, ValueError):
+                recorded_created = 0.0
+            if recorded_created:
+                actual_created = process_create_time(root_pid)
+                if actual_created is None or abs(actual_created - recorded_created) > 2.0:
+                    # The PID now belongs to a different process (PID reuse).
+                    self.store.set_runtime(site_id, None)
+                    continue
             on_port = [item for item in listeners if item.port == site.port and item.pid]
             match = next(
                 (item for item in on_port if is_descendant(item.pid, root_pid)), None
             )
-            if match is None and on_port and not is_linux():
-                # Windows/macOS do not expose an easy parent map here; trust
-                # the recorded pid plus the matching port.
-                match = on_port[0]
-            if match is None and not on_port:
-                # The wrapper survived but the port is gone; still adopt so it
-                # can be stopped and restarted from the dashboard.
-                match = None
+            if match is None and not recorded_created:
+                # Legacy runtime entry without a creation time: only trust the
+                # recorded PID when it owns the port. Never adopt "whatever is
+                # on the port now".
+                match = next((item for item in on_port if item.pid == root_pid), None)
+                if match is None:
+                    self.store.set_runtime(site_id, None)
+                    continue
             with self._lock:
                 if site_id not in self._procs:
                     self._adopted[site_id] = match.pid if match else root_pid
@@ -571,8 +592,8 @@ class SiteManager:
         command = site.command
         replacements = {
             "{port}": str(site.port),
-            "{name}": site.name,
-            "{cwd}": cwd,
+            "{name}": _quote_arg(site.name),
+            "{cwd}": _quote_arg(cwd),
             "{python}": _quoted_python(),
             "{url}": f"http://localhost:{site.port}",
         }
@@ -669,7 +690,15 @@ class SiteManager:
                 self._retry_at.pop(site_id, None)
                 self._exit.pop(site_id, None)
                 self._last_error.pop(site_id, None)
-            self.store.set_runtime(site_id, {"pid": proc.pid, "started_at": now(), "command": command})
+            self.store.set_runtime(
+                site_id,
+                {
+                    "pid": proc.pid,
+                    "started_at": now(),
+                    "create_time": process_create_time(proc.pid) or 0,
+                    "command": command,
+                },
+            )
             threading.Thread(
                 target=self._watch_proc, args=(site_id, proc), name=f"watch-{site_id}", daemon=True
             ).start()
@@ -1044,7 +1073,14 @@ class SiteManager:
                 self._adopted_root.pop(site.id, None)
                 self._started_at.pop(site.id, None)
                 raise
-            self.store.set_runtime(site.id, {"pid": target.pid, "started_at": now()})
+            self.store.set_runtime(
+            site.id,
+            {
+                "pid": target.pid,
+                "started_at": now(),
+                "create_time": process_create_time(target.pid) or 0,
+            },
+        )
         self._changed()
         return site
 
@@ -1161,9 +1197,19 @@ class SiteManager:
                 log.exception("failed to stop sites on shutdown")
 
 
+def _quote_arg(value: str) -> str:
+    """Quote a placeholder value for cmd.exe (Windows) or a POSIX shell."""
+    value = str(value)
+    if is_windows():
+        return f'"{value}"'
+    import shlex
+
+    return shlex.quote(value)
+
+
 def _quoted_python() -> str:
     exe = sys.executable or "python3"
-    return f'"{exe}"' if " " in exe else exe
+    return f'"{exe}"' if is_windows() or " " in exe else exe
 
 
 def _version() -> str:

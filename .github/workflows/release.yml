@@ -82,6 +82,17 @@ jobs:
           Copy-Item README.md, LICENSE pkg/
           Compress-Archive -Path pkg/* -DestinationPath nternal-windows-x86_64.zip
 
+          # Portable folder build: does not extract into %TEMP%, so it works
+          # with AppLocker/SRP policies that block execution from temp folders.
+          python -m PyInstaller --noconfirm --clean --onedir `
+            --name nternal-portable --paths . `
+            --add-data "nternal/web;nternal/web" `
+            --windowed `
+            --icon "nternal/web/icon.ico" `
+            scripts/entry.py
+          Copy-Item README.md, LICENSE dist/nternal-portable/
+          Compress-Archive -Path dist/nternal-portable/* -DestinationPath nternal-windows-x86_64-portable.zip
+
       - name: Upload Linux artifact
         if: runner.os == 'Linux'
         uses: actions/upload-artifact@v7
@@ -95,7 +106,9 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.artifact }}
-          path: nternal-windows-x86_64.zip
+          path: |
+            nternal-windows-x86_64.zip
+            nternal-windows-x86_64-portable.zip
           if-no-files-found: error
 
   publish:
@@ -122,3 +135,4 @@ jobs:
           files: |
             dist/nternal-linux-x86_64.tar.gz
             dist/nternal-windows-x86_64.zip
+            dist/nternal-windows-x86_64-portable.zip

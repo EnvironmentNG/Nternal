@@ -28,12 +28,13 @@ from nternal.procs import (
     is_descendant,
     pid_alive,
     pid_descendants,
+    process_create_time,
     scan_listeners,
     split_host_port,
 )
 from nternal.server import App
 from nternal.store import Store
-from nternal.util import free_port, port_free
+from nternal.util import free_port, is_loopback_host, port_free
 
 
 def quote_exe(path: str) -> str:
@@ -78,6 +79,12 @@ class TempStoreMixin(unittest.TestCase):
 
 
 class TestParsing(unittest.TestCase):
+    def test_loopback_host_detection(self) -> None:
+        for host in ("127.0.0.1", "127.9.9.9", "::1", "[::1]", "localhost"):
+            self.assertTrue(is_loopback_host(host), host)
+        for host in ("0.0.0.0", "192.168.1.20", "example.com", "::"):
+            self.assertFalse(is_loopback_host(host), host)
+
     def test_procs_imports_without_unix_pwd(self) -> None:
         # Windows has no `pwd` module; importing the app must not need it.
         code = (
@@ -247,6 +254,11 @@ class TestDiscovery(unittest.TestCase):
     def test_pid_alive(self) -> None:
         self.assertTrue(pid_alive(os.getpid()))
         self.assertFalse(pid_alive(999_999_999))
+
+    def test_process_create_time(self) -> None:
+        created = process_create_time(os.getpid())
+        self.assertIsNotNone(created)
+        self.assertLess(abs(time.time() - created), 300)
 
     @unittest.skipUnless(sys.platform.startswith("linux"), "process tree is a Linux feature")
     def test_process_tree(self) -> None:
@@ -436,6 +448,21 @@ class TestAPI(unittest.TestCase):
         self.assertIn("sites", data)
         self.assertIn("summary", data)
 
+    def test_rejects_foreign_host_header(self) -> None:
+        status, _, _ = self.request(
+            "GET", "/api/state", token=False, headers={"Host": "evil.example"}
+        )
+        self.assertEqual(status, 403)
+
+    def test_rejects_dns_rebinding_mutation(self) -> None:
+        status, _, _ = self.request(
+            "POST",
+            "/api/sites",
+            {"name": "X", "port": 9700, "command": "true"},
+            headers={"Host": "evil.example", "Origin": "http://evil.example"},
+        )
+        self.assertEqual(status, 403)
+
     def test_mutation_requires_token(self) -> None:
         status, _, _ = self.request(
             "POST", "/api/sites", {"name": "X", "port": 9700, "command": "true"}, token=False
@@ -516,6 +543,17 @@ class TestAPI(unittest.TestCase):
 
 
 class TestShutdownAPI(unittest.TestCase):
+    def test_bind_refuses_non_loopback_by_default(self) -> None:
+        tmp = make_tempdir(prefix="nternal-bind-")
+        self.addCleanup(tmp.cleanup)
+        app = App(Path(tmp.name) / "config.json")
+        with self.assertRaises(NternalError):
+            app.bind("0.0.0.0", free_port(9720, 9799))
+        app.allow_remote = True
+        app.bind_host = "192.168.1.20"
+        self.assertTrue(app.host_allowed("192.168.1.20"))
+        self.assertFalse(app.host_allowed("evil.example"))
+
     def test_shutdown_honours_stop_sites(self) -> None:
         tmp = make_tempdir(prefix="nternal-quit-")
         self.addCleanup(tmp.cleanup)

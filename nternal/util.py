@@ -32,6 +32,19 @@ def is_macos() -> bool:
     return sys.platform == "darwin"
 
 
+def is_loopback_host(host: str | None) -> bool:
+    """True for localhost, 127.0.0.0/8 and ::1."""
+    import ipaddress
+
+    value = (host or "").strip().lower().rstrip(".")
+    if value in ("", "localhost"):
+        return True
+    try:
+        return ipaddress.ip_address(value.strip("[]")).is_loopback
+    except ValueError:
+        return False
+
+
 def home_dir() -> Path:
     """Per-user config directory. No admin rights, no system-wide writes."""
     override = os.environ.get("NTERNAL_HOME")
@@ -60,6 +73,11 @@ def log_dir() -> Path:
 
 def ensure_dir(path: Path) -> Path:
     path.mkdir(parents=True, exist_ok=True)
+    if os.name != "nt":
+        try:
+            os.chmod(path, 0o700)
+        except OSError:
+            pass
     return path
 
 
@@ -170,11 +188,11 @@ def site_url(port: int, path: str = "/") -> str:
     return f"http://localhost:{port}{path}"
 
 
-def open_browser(url: str) -> None:
+def open_browser(url: str) -> bool:
     try:
-        webbrowser.open(url, new=2)
+        return bool(webbrowser.open(url, new=2))
     except Exception:  # pragma: no cover - browser launch is best-effort
-        pass
+        return False
 
 
 def executable() -> str:

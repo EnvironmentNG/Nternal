@@ -38,6 +38,8 @@ class App:
             self.store, self.scanner, self.probe, on_change=self.notify
         )
         self.httpd: NternalHTTPServer | None = None
+        self.bind_host = "127.0.0.1"
+        self.allow_remote = False
         self._change = threading.Event()
         self._stop = threading.Event()
         self._threads: list[threading.Thread] = []
@@ -51,15 +53,41 @@ class App:
 
     @property
     def url(self) -> str:
-        return f"http://127.0.0.1:{self.port}/"
+        host = self.bind_host or "127.0.0.1"
+        if host in ("0.0.0.0", "::", ""):
+            host = "127.0.0.1"
+        if ":" in host and not host.startswith("["):
+            host = f"[{host}]"
+        return f"http://{host}:{self.port}/"
+
+    def host_allowed(self, name: str | None) -> bool:
+        """Only serve loopback hostnames unless remote access was explicit."""
+        value = (name or "").strip().lower().rstrip(".")
+        if not value:
+            return True
+        if value == "localhost" or value == "::1" or value.startswith("127."):
+            return True
+        if not self.allow_remote:
+            return False
+        wildcard = self.bind_host in ("0.0.0.0", "::")
+        return wildcard or value == (self.bind_host or "").lower()
 
     def notify(self) -> None:
         self._change.set()
 
     # -- lifecycle --------------------------------------------------------
-    def bind(self, host: str | None = None, port: int | None = None) -> NternalHTTPServer:
+    def bind(
+        self, host: str | None = None, port: int | None = None, allow_remote: bool = False
+    ) -> NternalHTTPServer:
         settings = self.store.server_settings
         host = host or settings.get("host") or "127.0.0.1"
+        if not allow_remote and not util.is_loopback_host(host):
+            raise NternalError(
+                f"Refusing to bind to {host}: Nternal controls local processes and "
+                "is loopback-only by default. Use --allow-remote to override."
+            )
+        self.bind_host = host
+        self.allow_remote = allow_remote
         start_port = int(port or settings.get("port") or 8787)
         start_port = max(1024, min(start_port, 65000))
         last_error: Exception | None = None
@@ -93,7 +121,18 @@ class App:
                 log.exception("tray failed to start")
 
     def open_ui(self) -> None:
-        util.open_browser(self.url)
+        if not util.open_browser(self.url) and util.is_windows():
+            try:
+                import ctypes
+
+                ctypes.windll.user32.MessageBoxW(
+                    None,
+                    f"Open Nternal in a browser:\n\n{self.url}",
+                    "Nternal",
+                    0x40,  # MB_ICONINFORMATION
+                )
+            except Exception:
+                pass
 
     def open_favourites(self) -> None:
         for port in sorted(self.store.favorite_ports()):
@@ -188,7 +227,11 @@ CSP = (
 
 class Handler(BaseHTTPRequestHandler):
     server_version = f"Nternal/{util.VERSION}"
+    sys_version = ""
     protocol_version = "HTTP/1.1"
+
+    def version_string(self) -> str:
+        return self.server_version
 
     # -- plumbing ---------------------------------------------------------
     def log_message(self, fmt: str, *args) -> None:  # noqa: A003
@@ -213,6 +256,7 @@ class Handler(BaseHTTPRequestHandler):
         if length is not None:
             self.send_header("Content-Length", str(length))
         self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Content-Security-Policy", CSP)
         self.send_header("Cache-Control", "no-store")
@@ -228,6 +272,18 @@ class Handler(BaseHTTPRequestHandler):
 
     def _error(self, message: str, status: int = 400) -> None:
         self._json({"ok": False, "error": message}, status=status)
+
+    def _host_ok(self) -> bool:
+        """Reject Host headers that are not this machine's loopback name.
+
+        This stops DNS-rebinding pages from reaching the local API even when
+        they are served from an attacker-controlled hostname.
+        """
+        raw = (self.headers.get("Host") or "").strip()
+        if not raw:
+            return True
+        name = urlparse(f"//{raw}").hostname or ""
+        return self.app.host_allowed(name)
 
     def _origin_ok(self) -> bool:
         origin = self.headers.get("Origin")
@@ -298,6 +354,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:  # noqa: N802
         parsed = urlparse(self.path)
         path = parsed.path
+        if not self._host_ok():
+            self._error("Host not allowed.", 403)
+            return
         if not self._origin_ok():
             self._error("Origin not allowed.", 403)
             return
@@ -329,6 +388,9 @@ class Handler(BaseHTTPRequestHandler):
             self._error(str(exc), 500)
 
     def do_POST(self) -> None:  # noqa: N802
+        if not self._host_ok():
+            self._error("Host not allowed.", 403)
+            return
         if not self._origin_ok() or not self._token_ok():
             self._error("Not authorized. Reload the Nternal page.", 403)
             return
@@ -462,6 +524,9 @@ class Handler(BaseHTTPRequestHandler):
             self._error(str(exc), 500)
 
     def do_PATCH(self) -> None:  # noqa: N802
+        if not self._host_ok():
+            self._error("Host not allowed.", 403)
+            return
         if not self._origin_ok() or not self._token_ok():
             self._error("Not authorized. Reload the Nternal page.", 403)
             return
@@ -480,6 +545,9 @@ class Handler(BaseHTTPRequestHandler):
             self._error(str(exc), 500)
 
     def do_DELETE(self) -> None:  # noqa: N802
+        if not self._host_ok():
+            self._error("Host not allowed.", 403)
+            return
         if not self._origin_ok() or not self._token_ok():
             self._error("Not authorized. Reload the Nternal page.", 403)
             return

@@ -161,6 +161,67 @@ def _windows_can_kill(pid: int) -> bool:
         return False
 
 
+def process_create_time(pid: int | None) -> float | None:
+    """Best-effort process start time as a Unix timestamp (None if unknown)."""
+    if not pid or pid <= 0:
+        return None
+    if is_windows():
+        try:
+            import ctypes
+            from ctypes import wintypes
+
+            kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            kernel32.OpenProcess.restype = wintypes.HANDLE
+            kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+            kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+            kernel32.GetProcessTimes.argtypes = [
+                wintypes.HANDLE,
+                ctypes.POINTER(wintypes.FILETIME),
+                ctypes.POINTER(wintypes.FILETIME),
+                ctypes.POINTER(wintypes.FILETIME),
+                ctypes.POINTER(wintypes.FILETIME),
+            ]
+            PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+            handle = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+            if not handle:
+                return None
+            try:
+                created = wintypes.FILETIME()
+                exited = wintypes.FILETIME()
+                kernel = wintypes.FILETIME()
+                user = wintypes.FILETIME()
+                if not kernel32.GetProcessTimes(
+                    handle,
+                    ctypes.byref(created),
+                    ctypes.byref(exited),
+                    ctypes.byref(kernel),
+                    ctypes.byref(user),
+                ):
+                    return None
+                ticks = (created.dwHighDateTime << 32) | created.dwLowDateTime
+                return ticks / 10_000_000.0 - 11644473600.0
+            finally:
+                kernel32.CloseHandle(handle)
+        except Exception:
+            return None
+    if is_linux():
+        try:
+            stat = Path(f"/proc/{pid}/stat").read_text(encoding="ascii", errors="replace")
+            field = stat.rsplit(")", 1)[1].split()[19]  # field 22 overall
+            start_ticks = int(field)
+            hz = os.sysconf("SC_CLK_TCK")
+            btime = 0
+            for line in Path("/proc/stat").read_text(encoding="ascii").splitlines():
+                if line.startswith("btime "):
+                    btime = int(line.split()[1])
+                    break
+            if btime:
+                return btime + start_ticks / hz
+        except (OSError, ValueError, IndexError):
+            return None
+    return None
+
+
 def terminate_pid(pid: int | None, timeout: float = 6.0) -> tuple[bool, str]:
     """Gracefully then forcibly terminate a process. Returns (ok, message)."""
     if not pid or pid <= 0:

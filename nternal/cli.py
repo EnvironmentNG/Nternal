@@ -66,7 +66,7 @@ def build_parser() -> argparse.ArgumentParser:
             "  nternal                          start the dashboard (default)\n"
             "  nternal --no-tray --no-open      run headless\n"
             "  nternal scan                     show listening ports and conflicts\n"
-            '  nternal add --name Blog --port 8000 --command "python3 -m http.server {port}"\n'
+            '  nternal add --name Blog --port 8000 --command "{python} -m http.server {port}"\n'
             "  nternal ensure                   start every enabled site\n"
         ),
     )
@@ -80,6 +80,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--config", metavar="PATH", help="alternate config file")
     parser.add_argument("--port", type=int, help="dashboard port (run) or site port (add)")
     parser.add_argument("--host", default=None, help="bind address (default 127.0.0.1)")
+    parser.add_argument(
+        "--allow-remote",
+        action="store_true",
+        help="allow binding a non-loopback address (not recommended)",
+    )
     parser.add_argument("--no-open", action="store_true", help="do not open a browser")
     parser.add_argument("--tray", dest="tray", action="store_true", default=None, help="force tray icon")
     parser.add_argument("--no-tray", dest="tray", action="store_false", help="disable tray icon")
@@ -112,8 +117,13 @@ def cmd_run(args: argparse.Namespace) -> int:
             util.open_browser(url)
         return 0
 
-    httpd = app.bind(args.host, args.port)
+    httpd = app.bind(args.host, args.port, allow_remote=args.allow_remote)
     url = app.url
+    if app.allow_remote and not util.is_loopback_host(app.bind_host):
+        print(
+            "  WARNING    remote access enabled; anyone who can reach this port "
+            "can control your sites."
+        )
     print(BANNER.format(version=VERSION))
     print(f"  dashboard  {color(url, '36')}")
     print(f"  config     {app.store.path}")
@@ -128,7 +138,19 @@ def cmd_run(args: argparse.Namespace) -> int:
     print("\n  Press Ctrl+C to quit. Managed sites keep running unless --stop-on-exit.\n")
 
     if not args.no_open:
-        threading.Thread(target=util.open_browser, args=(url,), daemon=True).start()
+        opened = util.open_browser(url)
+        if not opened and app.tray is None and util.is_windows():
+            try:
+                import ctypes
+
+                ctypes.windll.user32.MessageBoxW(
+                    None,
+                    f"Nternal is running, but no browser could be opened.\n\n{url}",
+                    "Nternal",
+                    0x40,  # MB_ICONINFORMATION
+                )
+            except Exception:
+                pass
 
     stop_requested = threading.Event()
 
@@ -275,7 +297,7 @@ def cmd_add(args: argparse.Namespace) -> int:
     command = args.site_command
     if not command:
         print("A --command is required. Example:", file=sys.stderr)
-        print('  nternal add --name Blog --port 8000 --command "python3 -m http.server {port}"', file=sys.stderr)
+        print('  nternal add --name Blog --port 8000 --command "{python} -m http.server {port}"', file=sys.stderr)
         return 2
     from .models import Site
 

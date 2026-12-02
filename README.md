@@ -137,7 +137,7 @@ Use **+ Add site** in the dashboard or the CLI:
 
 ```bash
 nternal add --name "Docs" --port 8000 \
-  --command "python3 -m http.server {port} --bind 127.0.0.1" \
+  --command "{python} -m http.server {port} --bind 127.0.0.1" \
   --cwd ~/projects/docs --keep
 ```
 
@@ -183,6 +183,7 @@ options
   --config PATH   alternate config file
   --port N        dashboard port (run) or site port (add)
   --host ADDR     bind address, default 127.0.0.1
+  --allow-remote  allow a non-loopback bind (not recommended)
   --no-open       do not open a browser
   --tray/--no-tray
   --stop-on-exit  stop managed sites when the app exits
@@ -240,9 +241,11 @@ pip install '.[tray]'    # plus Linux tray extras
 `./release` runs the tests, creates and pushes tag `v<VERSION>` (read from
 `nternal/util.py`), creates the GitHub release, uploads the source archive and
 waits for `.github/workflows/release.yml`. That workflow builds and attaches
-`nternal-linux-x86_64.tar.gz` and `nternal-windows-x86_64.zip` on real Linux and
-Windows runners. Use `--dry-run` first; `--skip-tests`, `--no-watch` and
-`--move-tag` are available for CI-driven runs and intentional tag updates.
+`nternal-linux-x86_64.tar.gz`, `nternal-windows-x86_64.zip` (single exe) and
+`nternal-windows-x86_64-portable.zip` (folder build for environments that block
+execution from `%TEMP%`) on real Linux and Windows runners. Use `--dry-run`
+first; `--skip-tests`, `--no-watch` and `--move-tag` are available for
+CI-driven runs and intentional tag updates.
 
 ### Development
 
@@ -322,10 +325,27 @@ See [`docs/API.md`](docs/API.md) for the JSON API.
 Nternal is a local control panel: it can start and stop processes **that you
 own**. It is designed accordingly.
 
-- Listens on loopback only (`127.0.0.1`) by default. Do not bind it to a LAN
-  address unless you understand the consequences.
+- Listens on loopback only (`127.0.0.1`) by default. A non-loopback bind is
+  refused unless `--allow-remote` is passed; anyone who can reach the port can
+  control your sites.
+- The `Host` header is validated against loopback names, so DNS-rebinding
+  pages cannot reach the local API.
 - A random token, embedded in the served HTML, is required for all mutations
   and for the event stream. Cross-origin requests are rejected.
+- Security headers (`CSP`, `no-store`, `nosniff`, `no-referrer`) are sent on
+  every page and API response; the server does not advertise its Python version.
+- Logs are written under the per-user state directory; on POSIX their files and
+  directory are mode `0600`/`0700`.
+- A rotating diagnostic log is written to `state/logs/nternal.log`; site output
+  logs live alongside it. Nothing is sent off the machine.
+- Site commands run through the user's shell (`cmd.exe` on Windows). Corporate
+  application-control policies must allow the shell and the commands you add.
+- Windows builds are unsigned. Use the portable folder build when AppLocker or
+  SRP blocks programs that extract into `%TEMP%`, and sign/deploy according to
+  your organisation's policy.
+- Nternal is designed for single-user workstations. On a shared machine another
+  local user could reach the loopback port; do not run it on multi-user hosts
+  unless that is acceptable.
 - No telemetry, no analytics, no outbound connections. HTTP probes go to
   `127.0.0.1`/`::1` only.
 - Processes owned by other users cannot be terminated without admin rights;
@@ -349,7 +369,7 @@ nternal/
   tray.py              Windows ctypes tray + Linux pystray tray
   hub.py               SSE fan-out
   web/                 index.html, app.js, style.css, icons
-tests/                 stdlib unittest suite (41 tests)
+tests/                 stdlib unittest suite (46 tests)
 scripts/               icon generator, PyInstaller entry point
 docs/                  JSON API reference
 build.sh build.ps1     one-command builds

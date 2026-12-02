@@ -14,8 +14,10 @@ X-Nternal-Token: <token from the meta tag in index.html>
 ```
 
 Requests with a foreign `Origin` header are rejected with `403`, as are
-mutations without a valid token. The event stream also accepts
-`?token=<token>` because `EventSource` cannot set headers.
+mutations without a valid token. Requests whose `Host` header is not a loopback
+name (or the explicitly allowed bind address) are rejected too, which blocks
+DNS-rebinding attacks. The event stream also accepts `?token=<token>` because
+`EventSource` cannot set headers.
 
 Errors look like:
 

@@ -360,7 +360,7 @@ class WindowsTray(TrayHandle):
                 if event == self.WM_RBUTTONUP:
                     self._show_menu(user32, hwnd)
                     return 0
-            elif msg == self._taskbar_created:
+            elif self._taskbar_created and msg == self._taskbar_created:
                 self._add_icon(shell32)
                 return 0
             elif msg == self.WM_CLOSE:
