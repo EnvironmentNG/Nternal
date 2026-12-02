@@ -93,7 +93,16 @@ def atomic_write_json(path: Path, data: Any, mode: int = 0o600) -> None:
             fh.flush()
             os.fsync(fh.fileno())
         os.chmod(tmp, mode)
-        os.replace(tmp, path)
+        # Real-time antivirus scanners on Windows can briefly lock the temp
+        # file; retry the atomic replace instead of failing the save.
+        for attempt in range(6):
+            try:
+                os.replace(tmp, path)
+                break
+            except PermissionError:
+                if attempt == 5:
+                    raise
+                time.sleep(0.05)
     except BaseException:
         try:
             os.unlink(tmp)

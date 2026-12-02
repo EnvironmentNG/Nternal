@@ -369,7 +369,7 @@ nternal/
   tray.py              Windows ctypes tray + Linux pystray tray
   hub.py               SSE fan-out
   web/                 index.html, app.js, style.css, icons
-tests/                 stdlib unittest suite (46 tests)
+tests/                 stdlib unittest suite (49 tests)
 scripts/               icon generator, PyInstaller entry point
 docs/                  JSON API reference
 build.sh build.ps1     one-command builds

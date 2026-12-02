@@ -323,6 +323,32 @@ class TestManager(TempStoreMixin):
             Site(name=name, port=self.port, command=command, cwd=str(self.root), keep_running=True)
         )
 
+    def test_adoption_ignores_reused_pid(self) -> None:
+        site = self.store.add(Site(name="Mine", port=self.port, command="true"))
+        self.store.set_runtime(
+            site.id,
+            {"pid": os.getpid(), "started_at": time.time(), "create_time": 1.0},
+        )
+        manager = SiteManager(self.store, PortScanner(), WebProbe())
+        self.assertEqual(manager.store.runtime_items(), [])
+        manager.stop_watchdog()
+
+    @unittest.skipIf(os.name == "nt", "POSIX file modes")
+    def test_log_files_are_private(self) -> None:
+        site = self._python_server_site()
+        self.manager.start(site.id)
+        self.assertEqual(self.manager.log_file(site.id).stat().st_mode & 0o777, 0o600)
+
+    def test_placeholder_arguments_are_quoted(self) -> None:
+        site = Site(name="A & B", command="run {name} {cwd}", cwd="/tmp/a b")
+        rendered = self.manager._substitute(site)
+        if os.name == "nt":
+            self.assertIn('"A & B"', rendered)
+            self.assertIn('"/tmp/a b"', rendered)
+        else:
+            self.assertIn("'A & B'", rendered)
+            self.assertIn("'/tmp/a b'", rendered)
+
     def test_start_probe_stop(self) -> None:
         site = self._python_server_site()
         self.manager.start(site.id)
