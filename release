@@ -41,7 +41,9 @@ import re
 from pathlib import Path
 text = Path("nternal/util.py").read_text(encoding="utf-8")
 match = re.search(r'^VERSION\s*=\s*"([^"]+)"', text, re.MULTILINE)
-raise SystemExit(1) if not match else print(match.group(1))
+if not match:
+    raise SystemExit(1)
+print(match.group(1))
 PY
 )" || die "Could not read VERSION from nternal/util.py."
 TAG="v$VERSION"
