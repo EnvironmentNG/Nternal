@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="nternal-token" content="__NTERNAL_TOKEN__">
+<meta name="nternal-version" content="__NTERNAL_VERSION__">
+<title>Nternal</title>
+<link rel="icon" href="/favicon.png" type="image/png">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<noscript>
+  <div class="noscript">
+    Nternal's dashboard needs JavaScript. The JSON API is still available at
+    <code>/api/state</code>.
+  </div>
+</noscript>
+<div class="app">
+
+  <header class="topbar">
+    <div class="brand">
+      <h1>Nternal</h1>
+    </div>
+
+    <div class="sysinfo" id="sysinfo">
+      <span class="live" id="live-dot" data-live="off"><i></i><span id="live-label">connecting</span></span>
+      <span id="sys-host">—</span>
+      <span class="hide-sm" id="sys-platform">—</span>
+    </div>
+
+    <div class="topbar-actions">
+      <button class="btn" id="btn-scan" title="Rescan ports (R)">Rescan</button>
+      <button class="btn hide-sm" id="btn-settings" title="Settings">Settings</button>
+      <button class="btn" id="btn-add" title="Add a site (N)">Add site</button>
+      <button class="btn primary" id="btn-ensure" title="Start every enabled site that is down">
+        Ensure all running
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <section class="stats" id="stats" aria-label="Summary">
+      <article class="stat">
+        <span class="stat-label">Sites running</span>
+        <strong class="stat-value" id="stat-running">0</strong>
+        <span class="stat-sub" id="stat-running-sub">of 0 enabled</span>
+      </article>
+      <article class="stat">
+        <span class="stat-label">Port conflicts</span>
+        <strong class="stat-value" id="stat-conflicts">0</strong>
+        <span class="stat-sub" id="stat-conflicts-sub">none detected</span>
+      </article>
+      <article class="stat">
+        <span class="stat-label">Ports in use</span>
+        <strong class="stat-value" id="stat-listeners">0</strong>
+        <span class="stat-sub" id="stat-listeners-sub">0 web apps</span>
+      </article>
+      <article class="stat">
+        <span class="stat-label">Watchdog</span>
+        <strong class="stat-value text" id="stat-watchdog">—</strong>
+        <span class="stat-sub" id="stat-watchdog-sub">auto-restart</span>
+      </article>
+    </section>
+
+    <section class="box" id="conflict-section" hidden>
+      <div class="box-head">
+        <div class="title-row">
+          <h2>Port conflicts</h2>
+          <span class="count" id="conflict-count">0</span>
+        </div>
+      </div>
+      <div id="conflict-list" class="conflict-list"></div>
+    </section>
+
+    <section class="box" id="sites-panel">
+      <div class="box-head">
+        <div class="title-row">
+          <h2>Sites</h2>
+          <span class="count" id="sites-count">0</span>
+        </div>
+        <div class="tools">
+          <input class="filter" id="site-filter" type="search" placeholder="Filter sites" aria-label="Filter sites">
+          <button class="btn small" id="btn-start-all" title="Start every enabled site">Start all</button>
+          <button class="btn small" id="btn-stop-all" title="Stop every running site">Stop all</button>
+        </div>
+      </div>
+      <div class="site-list" id="site-list"></div>
+      <div class="empty small" id="sites-no-match" hidden><p>No sites match that filter.</p></div>
+      <div class="empty" id="sites-empty" hidden>
+        <h3>No sites yet</h3>
+        <p>Nternal starts and watches local dev servers without admin rights.</p>
+        <div class="empty-actions">
+          <button class="btn primary" id="btn-add-empty">Add your first site</button>
+          <button class="btn" id="btn-demo">Add a demo site</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="box" id="listeners-panel">
+      <div class="box-head">
+        <div class="title-row">
+          <h2>Ports in use</h2>
+          <span class="count" id="listeners-count">0</span>
+        </div>
+        <div class="tools">
+          <input class="filter" id="listener-filter" type="search" placeholder="Filter ports or processes" aria-label="Filter listeners">
+          <label class="check inline" title="Show only HTTP servers">
+            <input type="checkbox" id="web-only">
+            <span>Web only</span>
+          </label>
+        </div>
+      </div>
+      <div class="ports" id="listener-body"></div>
+      <div class="empty small" id="listeners-empty" hidden>
+        <p>No listening TCP sockets found.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>Nternal <span id="version">—</span></span>
+    <span id="footer-uptime">—</span>
+    <span class="grow"></span>
+    <span class="kbd-hint"><kbd>N</kbd> new <kbd>R</kbd> rescan <kbd>/</kbd> filter</span>
+  </footer>
+</div>
+
+<!-- Site editor -->
+<dialog id="site-dialog" class="dialog">
+  <form id="site-form" autocomplete="off" novalidate>
+    <header class="dialog-head">
+      <h2 id="site-dialog-title">Add site</h2>
+      <button type="button" class="icon-btn" data-close aria-label="Close">×</button>
+    </header>
+    <div class="dialog-body">
+      <div class="form-grid">
+        <label class="field">
+          <span>Name</span>
+          <input name="name" maxlength="64" required placeholder="My intranet app">
+        </label>
+        <label class="field">
+          <span>Port</span>
+          <input name="port" type="number" min="1" max="65535" required placeholder="8000">
+          <small class="hint" id="port-hint"></small>
+        </label>
+        <label class="field span2">
+          <span>Start command</span>
+          <textarea name="command" rows="3" spellcheck="false" placeholder="python3 -m http.server {port}"></textarea>
+          <small class="hint">Placeholders: <code>{port}</code> <code>{name}</code> <code>{cwd}</code> <code>{python}</code> <code>{url}</code></small>
+        </label>
+        <label class="field span2">
+          <span>Working directory</span>
+          <input name="cwd" spellcheck="false" placeholder="Optional - defaults to Nternal's directory">
+        </label>
+        <label class="field">
+          <span>Health path</span>
+          <input name="health_path" value="/" spellcheck="false">
+        </label>
+        <label class="field">
+          <span>Probe</span>
+          <select name="probe">
+            <option value="auto">Auto - TCP connect</option>
+            <option value="http">HTTP - require a response</option>
+            <option value="tcp">TCP - port only</option>
+            <option value="none">None - process alive</option>
+          </select>
+        </label>
+        <label class="field span2">
+          <span>Environment</span>
+          <textarea name="env" rows="2" spellcheck="false" placeholder="KEY=value, one per line"></textarea>
+        </label>
+      </div>
+      <div class="checks">
+        <label class="check"><input type="checkbox" name="keep_running"> <span>Keep running</span>
+          <small>Restart automatically if it stops.</small></label>
+        <label class="check"><input type="checkbox" name="enabled" checked> <span>Enabled</span>
+          <small>Include this site in "Ensure all running".</small></label>
+      </div>
+      <div class="form-error" id="site-error" hidden></div>
+    </div>
+    <footer class="dialog-foot">
+      <button type="button" class="btn danger ghost" id="site-delete" hidden>Delete</button>
+      <span class="grow"></span>
+      <button type="button" class="btn ghost" data-close>Cancel</button>
+      <button type="submit" class="btn primary" id="site-save">Save site</button>
+    </footer>
+  </form>
+</dialog>
+
+<!-- Logs -->
+<dialog id="logs-dialog" class="dialog wide">
+  <header class="dialog-head">
+    <div class="title-row">
+      <h2 id="logs-title">Logs</h2>
+      <span class="count" id="logs-state">—</span>
+    </div>
+    <button type="button" class="icon-btn" data-close aria-label="Close">×</button>
+  </header>
+  <pre class="logs" id="logs-pre" tabindex="0"></pre>
+  <footer class="dialog-foot">
+    <label class="check inline"><input type="checkbox" id="logs-follow" checked> <span>Follow output</span></label>
+    <span class="grow"></span>
+    <button type="button" class="btn ghost small" id="logs-clear">Clear buffer</button>
+    <button type="button" class="btn ghost small" data-close>Close</button>
+  </footer>
+</dialog>
+
+<!-- Settings -->
+<dialog id="settings-dialog" class="dialog">
+  <form id="settings-form" autocomplete="off">
+    <header class="dialog-head">
+      <h2>Settings</h2>
+      <button type="button" class="icon-btn" data-close aria-label="Close">×</button>
+    </header>
+    <div class="dialog-body">
+      <label class="check"><input type="checkbox" name="enabled" id="set-enabled">
+        <span>Watchdog</span>
+        <small>Keep "keep running" sites alive and retry crashes.</small>
+      </label>
+      <div class="form-grid">
+        <label class="field">
+          <span>Check interval (seconds)</span>
+          <input name="interval" type="number" min="1.5" max="120" step="0.5">
+        </label>
+        <label class="field">
+          <span>Restart limit</span>
+          <input name="max_restarts" type="number" min="0" max="50">
+        </label>
+      </div>
+      <p class="hint">Conflicts and crashes are retried with increasing delays, up to the restart limit.</p>
+    </div>
+    <footer class="dialog-foot">
+      <span class="grow"></span>
+      <button type="button" class="btn ghost" data-close>Cancel</button>
+      <button type="submit" class="btn primary">Save settings</button>
+    </footer>
+  </form>
+</dialog>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<script src="/app.js"></script>
+</body>
+</html>

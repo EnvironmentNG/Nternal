@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nternal"
+version = "1.0.0"
+description = "No-admin local intranet site manager: live ports, conflicts, process control and a tray icon."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "Nternal contributors" }]
+keywords = ["intranet", "localhost", "dev-server", "ports", "process-manager", "tray"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: Web Environment",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Internet :: WWW/HTTP :: HTTP Servers",
+    "Topic :: System :: Systems Administration",
+    "Topic :: Utilities",
+]
+
+[project.optional-dependencies]
+tray = ["pystray>=0.19.0", "Pillow>=9.0.0"]
+
+[project.scripts]
+nternal = "nternal.cli:main"
+
+[tool.setuptools]
+packages = ["nternal"]
+include-package-data = true
+
+[tool.setuptools.package-data]
+nternal = ["web/*"]
