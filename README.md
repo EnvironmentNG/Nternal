@@ -235,6 +235,15 @@ pip install .            # console script: nternal
 pip install '.[tray]'    # plus Linux tray extras
 ```
 
+### Releasing
+
+`./release` runs the tests, creates and pushes tag `v<VERSION>` (read from
+`nternal/util.py`), creates the GitHub release, uploads the source archive and
+waits for `.github/workflows/release.yml`. That workflow builds and attaches
+`nternal-linux-x86_64.tar.gz` and `nternal-windows-x86_64.zip` on real Linux and
+Windows runners. Use `--dry-run` first; `--skip-tests` and `--no-watch` are
+available for CI-driven runs.
+
 ### Development
 
 ```bash

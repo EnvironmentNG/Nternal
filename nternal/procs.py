@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import html
 import os
-import pwd
 import re
 import signal
 import socket
@@ -367,9 +366,11 @@ def _linux_process_details(pid: int) -> dict[str, str]:
     user = ""
     uid = None
     try:
+        import pwd
+
         uid = os.stat(base).st_uid
         user = pwd.getpwuid(uid).pw_name
-    except (OSError, KeyError):
+    except (OSError, KeyError, ImportError):
         pass
     return {"process": name, "cmdline": cmdline, "cwd": cwd, "user": user, "uid": uid}
 
@@ -447,6 +448,8 @@ def _linux_inode_pids() -> dict[int, int]:
 
 
 def _listeners_linux() -> list[Listener]:
+    import pwd
+
     inode_pids = _linux_inode_pids()
     merged: dict[tuple[int, int | None, int], Listener] = {}
     users: dict[int, str] = {}

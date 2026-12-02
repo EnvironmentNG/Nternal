@@ -7,6 +7,7 @@ import json
 import os
 import shlex
 import socket
+import subprocess
 import sys
 import tempfile
 import threading
@@ -35,6 +36,13 @@ from nternal.store import Store
 from nternal.util import free_port, port_free
 
 
+def quote_exe(path: str) -> str:
+    """Quote a Python executable for the platform's shell used by sites."""
+    if os.name == "nt":
+        return f'"{path}"'
+    return shlex.quote(path)
+
+
 def listening_socket(port: int = 0) -> tuple[socket.socket, int]:
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -54,6 +62,20 @@ class TempStoreMixin(unittest.TestCase):
 
 
 class TestParsing(unittest.TestCase):
+    def test_procs_imports_without_unix_pwd(self) -> None:
+        # Windows has no `pwd` module; importing the app must not need it.
+        code = (
+            "import sys; sys.modules['pwd'] = None; "
+            "import nternal.procs; import nternal.cli; print('ok')"
+        )
+        proc = subprocess.run(
+            [sys.executable, "-c", code],
+            cwd=Path(__file__).resolve().parent.parent,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+
     def test_ipv4_hex_little_endian(self) -> None:
         self.assertEqual(hex_to_ip("0100007F", "ipv4"), "127.0.0.1")
         self.assertEqual(hex_to_ip("00000000", "ipv4"), "0.0.0.0")
@@ -260,7 +282,7 @@ class TestManager(TempStoreMixin):
         super().tearDown()
 
     def _python_server_site(self, name: str = "Test server") -> Site:
-        command = f"{shlex.quote(sys.executable)} -m http.server {{port}} --bind 127.0.0.1"
+        command = f"{quote_exe(sys.executable)} -m http.server {{port}} --bind 127.0.0.1"
         return self.store.add(
             Site(name=name, port=self.port, command=command, cwd=str(self.root), keep_running=True)
         )
@@ -324,7 +346,7 @@ class TestManager(TempStoreMixin):
                 name="Echo",
                 port=self.port,
                 command=(
-                    f'{shlex.quote(sys.executable)} -c '
+                    f'{quote_exe(sys.executable)} -c '
                     f'"import time; print(\'hello-log\', flush=True); time.sleep(8)"'
                 ),
             )
@@ -413,7 +435,7 @@ class TestAPI(unittest.TestCase):
             {
                 "name": "API site",
                 "port": port,
-                "command": f'{shlex.quote(sys.executable)} -m http.server {{port}} --bind 127.0.0.1',
+                "command": f'{quote_exe(sys.executable)} -m http.server {{port}} --bind 127.0.0.1',
                 "cwd": str(self.root),
             },
         )
