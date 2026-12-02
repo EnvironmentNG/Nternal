@@ -15,6 +15,9 @@
 # Auth: uses the GitHub CLI (`gh`). Run `gh auth login` once beforehand.
 # Without gh the script still pushes to an existing remote that already has
 # working credentials (SSH key or credential helper).
+#
+# Local-only files: TROUBLESHOOTING.md is ignored by git and is never staged
+# or pushed, even though `git add -A` would otherwise pick up new files.
 
 set -euo pipefail
 
@@ -23,6 +26,13 @@ OWNER="${NTERNAL_REPO_OWNER:-}"
 REMOTE="${NTERNAL_REMOTE:-origin}"
 BRANCH="${NTERNAL_BRANCH:-main}"
 VISIBILITY="${NTERNAL_VISIBILITY:-public}"
+
+# Files that are deliberately local-only and must never reach the remote.
+LOCAL_ONLY=("TROUBLESHOOTING.md")
+PATHSPECS=(".")
+for local_path in "${LOCAL_ONLY[@]}"; do
+  PATHSPECS+=(":(exclude)$local_path")
+done
 
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
@@ -54,10 +64,10 @@ if ! git config user.name >/dev/null 2>&1 || ! git config user.email >/dev/null 
 fi
 
 # --- 3. Commit everything -------------------------------------------------
-if [ -n "$(git status --porcelain)" ]; then
+if [ -n "$(git status --porcelain -- "${PATHSPECS[@]}")" ]; then
   message="${1:-Save $(date '+%Y-%m-%d %H:%M:%S')}"
   say "Committing changes: $message"
-  git add -A
+  git add -A -- "${PATHSPECS[@]}"
   git commit -q -m "$message"
 else
   say "No changes to commit."

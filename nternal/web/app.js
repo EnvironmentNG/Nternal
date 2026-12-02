@@ -996,6 +996,27 @@
       }
     });
 
+    byId("btn-quit").addEventListener("click", () => {
+      byId("quit-form").elements.stop_sites.checked = false;
+      byId("quit-dialog").showModal();
+    });
+    byId("quit-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const stopSites = byId("quit-form").elements.stop_sites.checked;
+      try {
+        const data = await api("/api/shutdown", { body: { stop_sites: stopSites } });
+        byId("quit-dialog").close();
+        if (state.es) {
+          state.es.close();
+          state.es = null;
+        }
+        setLive(false);
+        toast(data.message || "Nternal is shutting down.", "ok", 8000);
+      } catch (error) {
+        toast(error.message, "err");
+      }
+    });
+
     byId("btn-settings").addEventListener("click", () => {
       const watchdog = state.data?.watchdog || {};
       const form = byId("settings-form");

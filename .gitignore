@@ -17,3 +17,6 @@ Thumbs.db
 .idea/
 .vscode/
 *.swp
+
+# Local-only notes (kept out of the published repository)
+/TROUBLESHOOTING.md

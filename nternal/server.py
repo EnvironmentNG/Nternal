@@ -8,6 +8,7 @@ import mimetypes
 import queue
 import secrets
 import threading
+import time
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -112,9 +113,14 @@ class App:
             thread = threading.Thread(target=self.httpd.shutdown, name="shutdown", daemon=True)
             thread.start()
         tray = self.tray
+        self.tray = None
         if tray is not None:
             try:
-                threading.Thread(target=tray.stop, daemon=True).start()
+                stopper = threading.Thread(target=tray.stop, name="tray-stop", daemon=True)
+                stopper.start()
+                # Give the backend a moment to remove the icon before the
+                # process exits, otherwise Windows can leave a ghost icon.
+                stopper.join(1.5)
             except Exception:
                 pass
 
@@ -429,9 +435,20 @@ class Handler(BaseHTTPRequestHandler):
                 self.app.notify()
                 self._json({"ok": True, "watchdog": updated})
             elif path == "/api/shutdown":
-                self._json({"ok": True, "message": "Nternal is shutting down."})
+                payload = self._read_json()
+                stop_sites = bool(payload.get("stop_sites", False))
+                self._json(
+                    {
+                        "ok": True,
+                        "message": (
+                            "Nternal is shutting down and stopping managed sites."
+                            if stop_sites
+                            else "Nternal is shutting down. Managed sites keep running."
+                        ),
+                    }
+                )
                 threading.Thread(
-                    target=lambda: (__import__("time").sleep(0.3), self.app.shutdown(False)),
+                    target=lambda: (time.sleep(0.3), self.app.shutdown(stop_sites)),
                     daemon=True,
                 ).start()
             else:

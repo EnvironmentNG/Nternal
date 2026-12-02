@@ -85,7 +85,7 @@ Do not point a test server at the user's real config.
 | `nternal/paths.py` | Locate web assets/icons in source and frozen builds. |
 | `nternal/util.py` | Paths, atomic JSON writes, ports, time formatting, browser launch, version. |
 | `nternal/web/` | Static dashboard. `app.js` holds all UI behaviour; no framework. |
-| `tests/test_core.py` | Stdlib `unittest` suite; currently 38 tests. |
+| `tests/test_core.py` | Stdlib `unittest` suite; currently 39 tests. |
 | `docs/API.md` | API contract and snapshot shape. |
 | `README.md` | User-facing features, setup, CLI and troubleshooting. |
 | `build.sh`, `build.ps1` | Local launchers, optional venv/tray install, optional PyInstaller bundle. |
@@ -260,7 +260,7 @@ Last known good state:
 
 - Initial git commit: `dcef6c3` (`Redesign dashboard and add tray, highlights,
   and pinned ports`).
-- `python3 -m unittest tests.test_core -v`: **38 tests passing**.
+- `python3 -m unittest tests.test_core -v`: **39 tests passing**.
 - No-scroll layout was measured at 1440x900, 1280x720, 1024x600, 800x600 and
   640x480, including an artificial 22-listener stress test.
 - The listener header now uses a subtle `Colour` select and a `Pin` checkbox

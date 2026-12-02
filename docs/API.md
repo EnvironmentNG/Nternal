@@ -120,6 +120,7 @@ All successful mutations return `{"ok":true, ...}` and usually include a fresh
 | POST | `/api/listeners/favorite` | `{"port":3000,"favorite":true}` | Pin or unpin a port box; pinned boxes sort first. |
 | POST | `/api/demo` | — | Create the bundled static demo site. |
 | POST | `/api/settings` | `{"enabled":true,"interval":5,"max_restarts":6}` | Update the watchdog. |
+| POST | `/api/shutdown` | `{"stop_sites":false}` | Shut down the dashboard and tray. With `stop_sites:true`, stop managed sites first. |
 
 Site fields: `name`, `port`, `command`, `cwd`, `env` (object), `health_path`,
 `probe` (`auto`/`http`/`tcp`/`none`), `keep_running`, `enabled`.

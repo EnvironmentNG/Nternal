@@ -126,7 +126,8 @@ there after a restart.
 
 Tray menu: Open Nternal · Ensure all running · Stop all running · Open
 favourites · Quit (keep sites) · Stop all and quit. Double-click opens the
-dashboard.
+dashboard. The dashboard's **Quit** button offers the same two choices and
+shuts down both the web server and the tray icon.
 
 ---
 
@@ -321,40 +322,6 @@ own**. It is designed accordingly.
 - Processes owned by other users cannot be terminated without admin rights;
   Nternal surfaces the permission error rather than escalating.
 - The site config can execute commands by design. Treat `config.json` as code.
-
----
-
-## Troubleshooting
-
-**Port 8787 is busy.** Nternal tries the next 39 ports and prints the final URL.
-If the busy port is another Nternal instance, it opens that instance instead of
-starting a second one.
-
-**The tray icon does not appear (Linux).** Install the optional extras
-(`./build.sh --tray` or `pip install pystray pillow`), or make sure PyGObject
-(`python3-gi`) is available for the GTK fallback. Many Wayland setups also need
-a StatusNotifier host (GNOME needs the AppIndicator extension). The dashboard
-always works without a tray.
-
-**A site cannot be killed.** It belongs to another user (often root). Nternal
-reports "Permission denied" and marks the row as not killable; admin rights
-would be required, which Nternal deliberately does not use.
-
-**The build says `python3-venv is missing`.** On Debian/Ubuntu install
-`python3-venv`, or ignore it: the core app uses only the standard library and
-the build falls back to `python3`.
-
-**A site exits immediately after Start.** Open its Logs — the captured output
-and exit code are shown. Common causes: wrong command path, a missing `cd`
-(use the working directory field), or the port being taken between the check
-and the launch (Nternal reports the blocker).
-
-**Windows console window flashes.** Managed processes are launched with
-`CREATE_NO_WINDOW`; GUI apps (and the windowed PyInstaller build) do not open a
-console.
-
-**Logs are empty for a site started before this version.** Older builds used an
-in-memory pipe; start the site once to create its log file.
 
 ---
 

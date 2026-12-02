@@ -469,5 +469,43 @@ class TestAPI(unittest.TestCase):
         self.assertTrue(self.app.store.is_favorite(9711))
 
 
+class TestShutdownAPI(unittest.TestCase):
+    def test_shutdown_honours_stop_sites(self) -> None:
+        tmp = tempfile.TemporaryDirectory(prefix="nternal-quit-")
+        self.addCleanup(tmp.cleanup)
+        app = App(Path(tmp.name) / "config.json")
+        httpd = app.bind("127.0.0.1", free_port(9720, 9799))
+        app.start(tray=False)
+        port = httpd.server_port
+        thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+        thread.start()
+        time.sleep(0.2)
+
+        def post(payload, token=True):
+            conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+            headers = {"Content-Type": "application/json"}
+            if token:
+                headers["X-Nternal-Token"] = app.token
+            conn.request("POST", "/api/shutdown", body=json.dumps(payload), headers=headers)
+            response = conn.getresponse()
+            data = response.read()
+            conn.close()
+            return response.status, data
+
+        status, _ = post({}, token=False)
+        self.assertEqual(status, 403)
+        status, body = post({"stop_sites": True})
+        self.assertEqual(status, 200, body)
+        self.assertIn("stopping managed sites", json.loads(body)["message"])
+        for _ in range(60):
+            if app._stop.is_set():
+                break
+            time.sleep(0.05)
+        self.assertTrue(app._stop.is_set())
+        thread.join(3)
+        self.assertFalse(thread.is_alive())
+        httpd.server_close()
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

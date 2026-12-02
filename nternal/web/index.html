@@ -37,6 +37,7 @@
       <button class="btn primary" id="btn-ensure" title="Start every enabled site that is down">
         Ensure all running
       </button>
+      <button class="btn danger ghost" id="btn-quit" title="Shut down Nternal">Quit</button>
     </div>
   </header>
 
@@ -235,6 +236,29 @@
       <span class="grow"></span>
       <button type="button" class="btn ghost" data-close>Cancel</button>
       <button type="submit" class="btn primary">Save settings</button>
+    </footer>
+  </form>
+</dialog>
+
+<!-- Quit -->
+<dialog id="quit-dialog" class="dialog">
+  <form id="quit-form" autocomplete="off">
+    <header class="dialog-head">
+      <h2>Quit Nternal</h2>
+      <button type="button" class="icon-btn" data-close aria-label="Close">×</button>
+    </header>
+    <div class="dialog-body">
+      <p class="hint">This shuts down the Nternal dashboard and its tray icon.
+        Managed sites keep running unless you tick the box below.</p>
+      <label class="check"><input type="checkbox" name="stop_sites">
+        <span>Stop managed sites too</span>
+        <small>Only processes recorded against Nternal sites are stopped. Other
+          ports are left alone.</small></label>
+    </div>
+    <footer class="dialog-foot">
+      <span class="grow"></span>
+      <button type="button" class="btn ghost" data-close>Cancel</button>
+      <button type="submit" class="btn danger" id="quit-confirm">Quit Nternal</button>
     </footer>
   </form>
 </dialog>
