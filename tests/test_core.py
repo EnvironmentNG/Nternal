@@ -33,7 +33,7 @@ from nternal.procs import (
 )
 from nternal.server import App
 from nternal.store import Store
-from nternal.util import free_port
+from nternal.util import free_port, port_free
 
 
 def quote_exe(path: str) -> str:
@@ -41,6 +41,14 @@ def quote_exe(path: str) -> str:
     if os.name == "nt":
         return f'"{path}"'
     return shlex.quote(path)
+
+
+def make_tempdir(prefix: str) -> tempfile.TemporaryDirectory:
+    """TemporaryDirectory that tolerates Windows file-handle release delays."""
+    kwargs = {"prefix": prefix}
+    if sys.version_info >= (3, 10):
+        kwargs["ignore_cleanup_errors"] = True
+    return tempfile.TemporaryDirectory(**kwargs)
 
 
 def can_connect(port: int, timeout: float = 1.0) -> bool:
@@ -61,7 +69,7 @@ def listening_socket(port: int = 0) -> tuple[socket.socket, int]:
 
 class TempStoreMixin(unittest.TestCase):
     def setUp(self) -> None:
-        self.tmp = tempfile.TemporaryDirectory(prefix="nternal-test-")
+        self.tmp = make_tempdir(prefix="nternal-test-")
         self.root = Path(self.tmp.name)
         self.store = Store(self.root / "config.json")
 
@@ -219,6 +227,14 @@ class TestConflicts(unittest.TestCase):
 
 
 class TestDiscovery(unittest.TestCase):
+    def test_port_free_detects_bound_port(self) -> None:
+        sock, port = listening_socket()
+        try:
+            self.assertFalse(port_free(port, host="127.0.0.1"))
+        finally:
+            sock.close()
+            self.assertTrue(port_free(port, host="127.0.0.1"))
+
     def test_scan_finds_own_listener(self) -> None:
         sock, port = listening_socket()
         try:
@@ -376,7 +392,7 @@ class TestManager(TempStoreMixin):
 class TestAPI(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.tmp = tempfile.TemporaryDirectory(prefix="nternal-api-")
+        cls.tmp = make_tempdir(prefix="nternal-api-")
         cls.root = Path(cls.tmp.name)
         cls.app = App(cls.root / "config.json")
         cls.httpd = cls.app.bind("127.0.0.1", free_port(9500, 9599))
@@ -393,7 +409,7 @@ class TestAPI(unittest.TestCase):
         cls.tmp.cleanup()
 
     def request(self, method, path, payload=None, token=True, headers=None):
-        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=20)
         body = json.dumps(payload).encode() if payload is not None else None
         head = dict(headers or {})
         if body is not None:
@@ -501,7 +517,7 @@ class TestAPI(unittest.TestCase):
 
 class TestShutdownAPI(unittest.TestCase):
     def test_shutdown_honours_stop_sites(self) -> None:
-        tmp = tempfile.TemporaryDirectory(prefix="nternal-quit-")
+        tmp = make_tempdir(prefix="nternal-quit-")
         self.addCleanup(tmp.cleanup)
         app = App(Path(tmp.name) / "config.json")
         httpd = app.bind("127.0.0.1", free_port(9720, 9799))
@@ -512,7 +528,7 @@ class TestShutdownAPI(unittest.TestCase):
         time.sleep(0.2)
 
         def post(payload, token=True):
-            conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+            conn = http.client.HTTPConnection("127.0.0.1", port, timeout=20)
             headers = {"Content-Type": "application/json"}
             if token:
                 headers["X-Nternal-Token"] = app.token

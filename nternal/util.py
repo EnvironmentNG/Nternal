@@ -99,7 +99,10 @@ def port_free(port: int, host: str = "0.0.0.0", timeout: float = 0.2) -> bool:
     family = socket.AF_INET6 if ":" in host else socket.AF_INET
     sock = socket.socket(family, socket.SOCK_STREAM)
     try:
-        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        # SO_REUSEADDR on Windows lets a second socket bind a port that is
+        # already in use, which makes this check lie. Only use it on POSIX.
+        if os.name != "nt":
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         sock.settimeout(timeout)
         sock.bind((host, port))
         return True

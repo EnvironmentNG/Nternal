@@ -125,8 +125,13 @@ def _windows_pid_alive(pid: int) -> bool:
         from ctypes import wintypes
 
         kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.OpenProcess.restype = wintypes.HANDLE
+        kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+        kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+        kernel32.WaitForSingleObject.restype = wintypes.DWORD
+        kernel32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
         SYNCHRONIZE = 0x00100000
-        handle = kernel32.OpenProcess(SYNCHRONIZE, False, wintypes.DWORD(pid))
+        handle = kernel32.OpenProcess(SYNCHRONIZE, False, pid)
         if not handle:
             return False
         try:
@@ -143,8 +148,11 @@ def _windows_can_kill(pid: int) -> bool:
         from ctypes import wintypes
 
         kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.OpenProcess.restype = wintypes.HANDLE
+        kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+        kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
         PROCESS_TERMINATE = 0x0001
-        handle = kernel32.OpenProcess(PROCESS_TERMINATE, False, wintypes.DWORD(pid))
+        handle = kernel32.OpenProcess(PROCESS_TERMINATE, False, pid)
         if not handle:
             return False
         kernel32.CloseHandle(handle)
@@ -164,13 +172,15 @@ def terminate_pid(pid: int | None, timeout: float = 6.0) -> tuple[bool, str]:
 
     if is_windows():
         # taskkill /T also stops child processes; no admin needed for own procs.
-        _run(["taskkill", "/PID", str(pid), "/T"], timeout=timeout)
-        deadline = time.monotonic() + timeout
+        # Without /F it often only posts a close request, so keep the grace
+        # period short before forcing the tree down.
+        _run(["taskkill", "/PID", str(pid), "/T"], timeout=min(timeout, 4))
+        deadline = time.monotonic() + min(timeout, 1.5)
         while time.monotonic() < deadline:
             if not pid_alive(pid):
                 return True, "Terminated."
             time.sleep(0.15)
-        out = _run(["taskkill", "/PID", str(pid), "/T", "/F"], timeout=timeout)
+        out = _run(["taskkill", "/PID", str(pid), "/T", "/F"], timeout=min(timeout, 4))
         time.sleep(0.2)
         if not pid_alive(pid):
             return True, "Force terminated."
@@ -396,14 +406,21 @@ def _windows_process_path(pid: int) -> str:
         from ctypes import wintypes
 
         kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.OpenProcess.restype = wintypes.HANDLE
+        kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+        kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+        kernel32.QueryFullProcessImageNameW.restype = wintypes.BOOL
+        kernel32.QueryFullProcessImageNameW.argtypes = [
+            wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD),
+        ]
         PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
         handle = kernel32.OpenProcess(
-            PROCESS_QUERY_LIMITED_INFORMATION, False, wintypes.DWORD(pid)
+            PROCESS_QUERY_LIMITED_INFORMATION, False, pid
         )
         if not handle:
             return ""
         try:
-            buf = ctypes.create_unicode_buffer(1024)
+            buf = ctypes.create_unicode_buffer(32768)
             size = wintypes.DWORD(len(buf))
             if kernel32.QueryFullProcessImageNameW(handle, 0, buf, ctypes.byref(size)):
                 return buf.value

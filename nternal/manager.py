@@ -734,12 +734,14 @@ class SiteManager:
                 subprocess.run(
                     ["taskkill", "/PID", str(proc.pid), "/T"],
                     capture_output=True,
-                    timeout=6,
+                    timeout=4,
                     creationflags=0x08000000,
                 )
             except (OSError, subprocess.SubprocessError):
                 pass
-            for _ in range(40):
+            # taskkill without /F often just posts a close request to console
+            # apps, so do not wait long before forcing the tree down.
+            for _ in range(15):
                 if proc.poll() is not None:
                     return True, "Stopped."
                 time.sleep(0.1)
@@ -747,13 +749,13 @@ class SiteManager:
                 subprocess.run(
                     ["taskkill", "/PID", str(proc.pid), "/T", "/F"],
                     capture_output=True,
-                    timeout=6,
+                    timeout=4,
                     creationflags=0x08000000,
                 )
             except (OSError, subprocess.SubprocessError):
                 pass
             try:
-                proc.wait(timeout=3)
+                proc.wait(timeout=2)
             except subprocess.TimeoutExpired:
                 pass
             return proc.poll() is not None, "Force stopped." if proc.poll() is not None else "Could not stop."

@@ -13,4 +13,20 @@ if sys.stderr is None:
 from nternal.cli import main
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        code = main()
+    except Exception as exc:  # windowed builds have no console to show this
+        if os.name == "nt":
+            try:
+                import ctypes
+
+                ctypes.windll.user32.MessageBoxW(
+                    None,
+                    f"Nternal could not start.\n\n{exc}",
+                    "Nternal",
+                    0x10,  # MB_ICONERROR
+                )
+            except Exception:
+                pass
+        raise
+    sys.exit(code)
