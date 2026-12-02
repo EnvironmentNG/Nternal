@@ -487,7 +487,7 @@ main {
 .port[data-color="purple"] { border-color: #b29bcd; background: #f6f1fb; }
 .port[data-color="purple"]::before { background: #6f4a9e; }
 
-.port-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.port-head { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
 
 .pin {
   display: inline-flex;
@@ -515,11 +515,15 @@ main {
   font-weight: 600;
   letter-spacing: -0.03em;
   line-height: 1;
+  flex: none;
 }
-.port-tags { display: flex; gap: 3px; flex-wrap: wrap; }
+.port-title { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.port-title .port-name { flex: 0 1 auto; min-width: 0; }
+.port-tags { display: flex; gap: 3px; flex: none; }
 
 .colour {
   margin-left: auto;
+  flex: none;
   width: 74px;
   padding: 1px 1px 1px 3px;
   border: 1px solid transparent;
@@ -557,7 +561,7 @@ main {
 .ports[data-density="mini"] .port-sub,
 .ports[data-density="mini"] .port-meta,
 .ports[data-density="mini"] .port-cmd,
-.ports[data-density="mini"] .port-name { display: none; }
+.ports[data-density="mini"] .port-title { display: none; }
 .ports[data-density="mini"] .port { padding: 6px; gap: 4px; }
 .ports[data-density="mini"] .badge { display: none; }
 .ports[data-density="mini"] .port-num { font-size: 17px; }
@@ -568,7 +572,7 @@ main {
 .ports[data-density="micro"] .port-sub,
 .ports[data-density="micro"] .port-meta,
 .ports[data-density="micro"] .port-cmd,
-.ports[data-density="micro"] .port-name,
+.ports[data-density="micro"] .port-title,
 .ports[data-density="micro"] .colour,
 .ports[data-density="micro"] .badge { display: none; }
 .ports[data-density="micro"] .port {

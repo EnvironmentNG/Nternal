@@ -409,17 +409,19 @@
           <span>Pin</span>
         </label>
         <span class="port-num"></span>
-        <span class="port-tags">
-          <span class="badge http" data-role="web" hidden></span>
-          <span class="badge self" data-role="self" hidden>nternal</span>
-          <span class="badge managed" data-role="managed" hidden>managed</span>
-        </span>
         <select class="colour" data-role="colour" title="Highlight colour" aria-label="Highlight colour">
           <option value="">Colour</option>
           ${COLOURS.map(([value, label]) => `<option value="${value}">${label}</option>`).join("")}
         </select>
       </div>
-      <div class="port-name" data-role="name"></div>
+      <div class="port-title">
+        <span class="port-name" data-role="name"></span>
+        <span class="port-tags">
+          <span class="badge http" data-role="web" hidden></span>
+          <span class="badge self" data-role="self" hidden>nternal</span>
+          <span class="badge managed" data-role="managed" hidden>managed</span>
+        </span>
+      </div>
       <div class="port-sub" data-role="sub" hidden></div>
       <div class="port-cmd" data-role="cmd"></div>
       <dl class="port-meta">

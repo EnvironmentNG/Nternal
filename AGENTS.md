@@ -176,6 +176,9 @@ files directly.
 - All API writes send `X-Nternal-Token`; SSE uses `?token=`.
 - Listener header controls are deliberately compact: a `Pin` checkbox and a
   `Colour` `<select>`. There is intentionally no star and no row of swatches.
+- The listener card header is a fixed row of pin, port and colour. Status
+  badges (`nternal`, `managed`, `http 200`) live on the title row below the
+  header, so a badge can never push the colour control out of place.
 - Favourites use a restrained border/tint, not a glow. Keep highlight styling
   subtle.
 - `fitPorts()` sizes the listener grid and sets a density on
@@ -261,9 +264,11 @@ Last known good state:
 - No-scroll layout was measured at 1440x900, 1280x720, 1024x600, 800x600 and
   640x480, including an artificial 22-listener stress test.
 - The listener header now uses a subtle `Colour` select and a `Pin` checkbox
-  instead of swatches and a star. This was visually checked with a temporary
-  11-listener config at 1440x900, 800x600 and 640x480; the 640x480 case uses
-  `micro` density so no card action is clipped.
+  instead of swatches and a star. The header is a fixed pin/port/colour row
+  with badges on the title row, so every card lines up regardless of status.
+  This was visually checked with a temporary 9-listener config at 1440x900,
+  1280x720, 1024x600, 800x600 and 640x480, including long names and badges;
+  there is no page overflow and no card action is clipped.
 - Tray menus and the GTK fallback are implemented; real Windows and
   Wayland/GNOME tray behaviour still needs desktop verification.
 
