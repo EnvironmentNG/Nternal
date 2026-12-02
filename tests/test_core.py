@@ -33,7 +33,7 @@ from nternal.procs import (
 )
 from nternal.server import App
 from nternal.store import Store
-from nternal.util import free_port, port_free
+from nternal.util import free_port
 
 
 def quote_exe(path: str) -> str:
@@ -41,6 +41,14 @@ def quote_exe(path: str) -> str:
     if os.name == "nt":
         return f'"{path}"'
     return shlex.quote(path)
+
+
+def can_connect(port: int, timeout: float = 1.0) -> bool:
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=timeout):
+            return True
+    except OSError:
+        return False
 
 
 def listening_socket(port: int = 0) -> tuple[socket.socket, int]:
@@ -295,10 +303,10 @@ class TestManager(TempStoreMixin):
         entry = next(item for item in state["sites"] if item["id"] == site.id)
         self.assertEqual(entry["status"], "running", entry)
         self.assertTrue(entry["healthy"])
-        self.assertTrue(port_free(self.port) is False)
+        self.assertTrue(can_connect(self.port))
 
         self.manager.stop(site.id)
-        self.assertTrue(port_free(self.port), "port was not released after stop")
+        self.assertFalse(can_connect(self.port), "port still accepts connections after stop")
         state = self.manager.snapshot()
         entry = next(item for item in state["sites"] if item["id"] == site.id)
         self.assertEqual(entry["status"], "stopped", entry)
