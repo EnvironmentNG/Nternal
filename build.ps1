@@ -1,4 +1,4 @@
-# Build Nternal on Windows 10/11/12. No admin rights required.
+# Build Nternal on Windows 10/11. No admin rights required.
 #
 #   .\build.ps1                 create .venv, run tests, write bin\nternal.cmd
 #   .\build.ps1 -Bundle         build dist\nternal.exe with PyInstaller
