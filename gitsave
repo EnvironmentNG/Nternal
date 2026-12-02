@@ -79,12 +79,12 @@ fi
 if [ "$have_gh" -eq 1 ] && [ -n "$OWNER" ]; then
   if gh repo view "$OWNER/$REPO_NAME" >/dev/null 2>&1; then
     say "Repository $OWNER/$REPO_NAME already exists."
-    git remote get-url "$REMOTE" >/dev/null 2>&1 || \
-      git remote add "$REMOTE" "https://github.com/$OWNER/$REPO_NAME.git"
   else
     say "Creating GitHub repository $OWNER/$REPO_NAME ($VISIBILITY)..."
-    gh repo create "$OWNER/$REPO_NAME" "--$VISIBILITY" --source=. --remote="$REMOTE"
+    gh repo create "$OWNER/$REPO_NAME" "--$VISIBILITY"
   fi
+  git remote get-url "$REMOTE" >/dev/null 2>&1 || \
+    git remote add "$REMOTE" "https://github.com/$OWNER/$REPO_NAME.git"
 elif ! git remote get-url "$REMOTE" >/dev/null 2>&1; then
   if [ -n "$OWNER" ]; then
     git remote add "$REMOTE" "https://github.com/$OWNER/$REPO_NAME.git"
