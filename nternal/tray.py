@@ -123,7 +123,7 @@ class GtkTray(TrayHandle):
         import gi
 
         gi.require_version("Gtk", "3.0")
-        from gi.repository import GLib, Gtk
+        from gi.repository import GdkPixbuf, GLib, Gtk
 
         self._gtk = Gtk
         self._glib = GLib
@@ -142,7 +142,11 @@ class GtkTray(TrayHandle):
             icon = Gtk.StatusIcon()
             path = icon_path()
             if path is not None:
-                icon.set_from_file(str(path))
+                try:
+                    pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_size(str(path), 64, 64)
+                    icon.set_from_pixbuf(pixbuf)
+                except Exception:
+                    icon.set_from_file(str(path))
             else:  # pragma: no cover - only when assets are missing
                 icon.set_from_stock(Gtk.STOCK_NETWORK)
             icon.set_tooltip_text(f"Nternal - {self.app.url}")

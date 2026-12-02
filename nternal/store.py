@@ -61,6 +61,11 @@ class Store:
     def load(self) -> None:
         with self._lock:
             raw = load_json(self.path, None)
+            if os.name != "nt":
+                try:
+                    os.chmod(self.path, 0o600)
+                except OSError:
+                    pass
             data = default_config()
             if isinstance(raw, dict):
                 for key, value in raw.items():

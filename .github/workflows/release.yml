@@ -47,6 +47,10 @@ jobs:
       - name: Install PyInstaller
         run: python -m pip install --upgrade pip pyinstaller
 
+      - name: Install Linux tray extras
+        if: runner.os == 'Linux'
+        run: python -m pip install pystray pillow
+
       - name: Verify imports
         run: python -c "import nternal.cli, nternal.procs, nternal.server; print('imports ok')"
 
@@ -59,6 +63,8 @@ jobs:
           python -m PyInstaller --noconfirm --clean --onefile \
             --name nternal --paths . \
             --add-data "nternal/web:nternal/web" \
+            --hidden-import pystray \
+            --hidden-import PIL.Image \
             --icon nternal/web/icon.ico \
             scripts/entry.py
           mkdir -p pkg

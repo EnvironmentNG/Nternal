@@ -195,8 +195,6 @@ def cmd_run(args: argparse.Namespace) -> int:
 # ---------------------------------------------------------------------------
 
 def _state(args: argparse.Namespace) -> dict:
-    import json
-
     from .manager import SiteManager
 
     store = Store(args.config)

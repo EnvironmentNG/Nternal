@@ -17,16 +17,24 @@ jobs:
       matrix:
         include:
           - os: ubuntu-latest
-            label: Linux
+            label: Linux 3.12
+            python: "3.12"
+          - os: ubuntu-latest
+            label: Linux 3.9
+            python: "3.9"
           - os: windows-latest
-            label: Windows
+            label: Windows 3.12
+            python: "3.12"
+          - os: windows-latest
+            label: Windows 3.9
+            python: "3.9"
     runs-on: ${{ matrix.os }}
 
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python }}
       - name: Verify imports
         run: python -c "import nternal.cli, nternal.procs, nternal.server, nternal.tray; print('imports ok')"
       - name: Run tests

@@ -32,7 +32,6 @@ from .procs import (
 from .store import Store
 from .util import (
     ensure_dir,
-    is_linux,
     is_windows,
     log_dir,
     monotonic,
@@ -871,7 +870,6 @@ class SiteManager:
             lock.release()
 
     def restart(self, site_id: str) -> dict[str, Any]:
-        site = self.store.get(site_id)
         if self._alive(site_id):
             self.stop(site_id)
         with self._lock:
@@ -996,7 +994,7 @@ class SiteManager:
         return updated
 
     def delete_site(self, site_id: str) -> Site:
-        site = self.store.get(site_id)
+        self.store.get(site_id)
         if self._alive(site_id):
             try:
                 self.stop(site_id)
