@@ -27,7 +27,7 @@ Errors look like:
 
 | Path | Description |
 | --- | --- |
-| `/api/health` | `{"ok":true,"app":"nternal","version":"1.0.0"}` |
+| `/api/health` | `{"ok":true,"app":"nternal","version":"1.0.1"}` |
 | `/api/state` | Full snapshot (sites, listeners, conflicts, summary, system). |
 | `/api/sites` | Configured sites without runtime state. |
 | `/api/sites/<id>` | One configured site. |
@@ -40,7 +40,7 @@ Errors look like:
 ```json
 {
   "ts": 1796138404.53,
-  "version": "1.0.0",
+  "version": "1.0.1",
   "system": {
     "hostname": "Jupiter", "platform": "linux", "python": "3.12.3",
     "pid": 383612, "manager_uptime": "5s",
