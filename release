@@ -160,7 +160,7 @@ fi
 [[ -n "$RUN_ID" ]] || die "Could not find the release workflow run."
 
 say "Watching workflow run $RUN_ID (this builds Windows and Linux binaries)"
-if ! gh run watch "$RUN_ID" --exit-status --compact; then
+if ! gh run watch "$RUN_ID" --exit-status; then
   gh run view "$RUN_ID" --log-failed 2>/dev/null | tail -40 || true
   die "Release workflow failed: $(gh run view "$RUN_ID" --json url --jq .url 2>/dev/null || echo "$RUN_ID")"
 fi
