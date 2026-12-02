@@ -334,8 +334,8 @@ own**. It is designed accordingly.
   and for the event stream. Cross-origin requests are rejected.
 - Security headers (`CSP`, `no-store`, `nosniff`, `no-referrer`) are sent on
   every page and API response; the server does not advertise its Python version.
-- Logs are written under the per-user state directory; on POSIX their files and
-  directory are mode `0600`/`0700`.
+- Logs are written under the per-user state directory; on POSIX the log
+  directory is mode `0700` and per-site logs are `0600`.
 - A rotating diagnostic log is written to `state/logs/nternal.log`; site output
   logs live alongside it. Nothing is sent off the machine.
 - Site commands run through the user's shell (`cmd.exe` on Windows). Corporate

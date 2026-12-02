@@ -269,6 +269,10 @@ Last known good state:
   This was visually checked with a temporary 9-listener config at 1440x900,
   1280x720, 1024x600, 800x600 and 640x480, including long names and badges;
   there is no page overflow and no card action is clipped.
+- Intranet hardening: non-loopback binds require `--allow-remote`, `Host`
+  headers are validated against DNS rebinding, site placeholders are shell
+  quoted, PID reuse is detected via process creation time, and POSIX state/log
+  permissions are private. CI covers Windows and Linux on Python 3.9 and 3.12.
 - Tray menus and the GTK fallback are implemented; real Windows and
   Wayland/GNOME tray behaviour still needs desktop verification.
 
