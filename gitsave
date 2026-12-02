@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+# gitsave - create the GitHub repository if needed and push the project to main.
+#
+# Usage:
+#   ./gitsave                     # commit everything and push to main
+#   ./gitsave "commit message"    # use a custom commit message
+#
+# Environment overrides:
+#   NTERNAL_REPO_NAME   repository name        (default: Nternal)
+#   NTERNAL_REPO_OWNER  GitHub owner/user      (default: current gh user)
+#   NTERNAL_REMOTE      git remote name        (default: origin)
+#   NTERNAL_BRANCH      branch to push         (default: main)
+#   NTERNAL_VISIBILITY  public|private         (default: public)
+#
+# Auth: uses the GitHub CLI (`gh`). Run `gh auth login` once beforehand.
+# Without gh the script still pushes to an existing remote that already has
+# working credentials (SSH key or credential helper).
+
+set -euo pipefail
+
+REPO_NAME="${NTERNAL_REPO_NAME:-Nternal}"
+OWNER="${NTERNAL_REPO_OWNER:-}"
+REMOTE="${NTERNAL_REMOTE:-origin}"
+BRANCH="${NTERNAL_BRANCH:-main}"
+VISIBILITY="${NTERNAL_VISIBILITY:-public}"
+
+cd "$(dirname "${BASH_SOURCE[0]}")"
+
+say()  { printf '%s\n' "$*"; }
+fail() { printf 'gitsave: %s\n' "$*" >&2; exit 1; }
+
+# --- 1. Make sure this is a git repository --------------------------------
+if ! git rev-parse --git-dir >/dev/null 2>&1; then
+  say "Initialising git repository..."
+  git init -q
+fi
+
+if ! git symbolic-ref -q HEAD >/dev/null 2>&1; then
+  git checkout -q -b "$BRANCH"
+elif [ "$(git branch --show-current)" != "$BRANCH" ]; then
+  say "Switching to branch $BRANCH..."
+  if git show-ref --verify --quiet "refs/heads/$BRANCH"; then
+    git checkout -q "$BRANCH"
+  else
+    git checkout -q -b "$BRANCH"
+  fi
+fi
+
+# --- 2. Make sure commits have an identity --------------------------------
+if ! git config user.name >/dev/null 2>&1 || ! git config user.email >/dev/null 2>&1; then
+  say "Setting a local commit identity (change it with git config)."
+  git config user.name  "Nternal contributors"
+  git config user.email "nternal@localhost"
+fi
+
+# --- 3. Commit everything -------------------------------------------------
+if [ -n "$(git status --porcelain)" ]; then
+  message="${1:-Save $(date '+%Y-%m-%d %H:%M:%S')}"
+  say "Committing changes: $message"
+  git add -A
+  git commit -q -m "$message"
+else
+  say "No changes to commit."
+fi
+
+# --- 4. Create the GitHub repo if it does not exist yet -------------------
+have_gh=0
+if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
+  have_gh=1
+  if [ -z "$OWNER" ]; then
+    OWNER="$(gh api user --jq .login 2>/dev/null || true)"
+  fi
+fi
+
+if [ -z "$OWNER" ] && git remote get-url "$REMOTE" >/dev/null 2>&1; then
+  OWNER="$(git remote get-url "$REMOTE" | sed -E 's#.*[:/]([^/]+)/[^/]+(\.git)?$#\1#')"
+fi
+
+if [ "$have_gh" -eq 1 ] && [ -n "$OWNER" ]; then
+  if gh repo view "$OWNER/$REPO_NAME" >/dev/null 2>&1; then
+    say "Repository $OWNER/$REPO_NAME already exists."
+    git remote get-url "$REMOTE" >/dev/null 2>&1 || \
+      git remote add "$REMOTE" "https://github.com/$OWNER/$REPO_NAME.git"
+  else
+    say "Creating GitHub repository $OWNER/$REPO_NAME ($VISIBILITY)..."
+    gh repo create "$OWNER/$REPO_NAME" "--$VISIBILITY" --source=. --remote="$REMOTE"
+  fi
+elif ! git remote get-url "$REMOTE" >/dev/null 2>&1; then
+  if [ -n "$OWNER" ]; then
+    git remote add "$REMOTE" "https://github.com/$OWNER/$REPO_NAME.git"
+  else
+    fail "No GitHub owner found. Install and authenticate gh (gh auth login), or set NTERNAL_REPO_OWNER."
+  fi
+fi
+
+# --- 5. Push to main ------------------------------------------------------
+say "Pushing to $REMOTE/$BRANCH..."
+git push -u "$REMOTE" "$BRANCH"
+
+say "Saved to $(git remote get-url "$REMOTE") ($BRANCH)."
