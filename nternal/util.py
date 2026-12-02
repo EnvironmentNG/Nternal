@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 APP_NAME = "Nternal"
-VERSION = "1.0.3"
+VERSION = "1.0.4"
 
 _ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[a-zA-Z]")
 _SAFE_ID_RE = re.compile(r"^[a-z0-9_-]{1,64}$")
