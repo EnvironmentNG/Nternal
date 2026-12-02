@@ -27,12 +27,9 @@ REMOTE="${NTERNAL_REMOTE:-origin}"
 BRANCH="${NTERNAL_BRANCH:-main}"
 VISIBILITY="${NTERNAL_VISIBILITY:-public}"
 
-# Files that are deliberately local-only and must never reach the remote.
-LOCAL_ONLY=("TROUBLESHOOTING.md")
-PATHSPECS=(".")
-for local_path in "${LOCAL_ONLY[@]}"; do
-  PATHSPECS+=(":(exclude)$local_path")
-done
+# Local-only files (TROUBLESHOOTING.md) are listed in .gitignore, so a plain
+# `git add -A` skips them. Do not pass an explicit pathspec: git then complains
+# about the ignored file and aborts the commit.
 
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
@@ -64,10 +61,10 @@ if ! git config user.name >/dev/null 2>&1 || ! git config user.email >/dev/null 
 fi
 
 # --- 3. Commit everything -------------------------------------------------
-if [ -n "$(git status --porcelain -- "${PATHSPECS[@]}")" ]; then
+if [ -n "$(git status --porcelain)" ]; then
   message="${1:-Save $(date '+%Y-%m-%d %H:%M:%S')}"
   say "Committing changes: $message"
-  git add -A -- "${PATHSPECS[@]}"
+  git add -A
   git commit -q -m "$message"
 else
   say "No changes to commit."

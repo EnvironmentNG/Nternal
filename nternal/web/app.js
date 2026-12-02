@@ -23,6 +23,7 @@
     webOnly: false,
     logs: { siteId: null, name: "", after: 0, timer: null },
     lastFetch: 0,
+    quitting: false,
   };
 
   // ---------------------------------------------------------------------
@@ -150,6 +151,7 @@
   }
 
   async function poll() {
+    if (state.quitting) return;
     try {
       const response = await fetch("/api/state", { headers: { "X-Nternal-Token": token } });
       if (!response.ok) return;
@@ -167,6 +169,7 @@
   }
 
   function connect() {
+    if (state.quitting) return;
     if (state.es) {
       try { state.es.close(); } catch (_) {}
     }
@@ -187,6 +190,7 @@
       setLive(false);
       source.close();
       state.es = null;
+      if (state.quitting) return;
       setTimeout(connect, state.retry);
       state.retry = Math.min(state.retry * 1.7, 8000);
       poll();
@@ -1005,12 +1009,15 @@
       const stopSites = byId("quit-form").elements.stop_sites.checked;
       try {
         const data = await api("/api/shutdown", { body: { stop_sites: stopSites } });
+        state.quitting = true;
         byId("quit-dialog").close();
         if (state.es) {
           state.es.close();
           state.es = null;
         }
         setLive(false);
+        setText(byId("live-label"), "shut down");
+        byId("btn-quit").disabled = true;
         toast(data.message || "Nternal is shutting down.", "ok", 8000);
       } catch (error) {
         toast(error.message, "err");
